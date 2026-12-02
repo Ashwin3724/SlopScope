@@ -1,0 +1,155 @@
+SlopScope — Interview Study Guide
+=================================
+
+Purpose of this document
+------------------------
+Prepare for technical interviews where you may be asked to explain, defend,
+or extend this project. Answers are written in plain language you can adapt.
+
+
+1. High-level pitch (30 seconds)
+--------------------------------
+"SlopScope is a local, offline tool that scores text for statistical and
+linguistic markers commonly associated with AI-generated writing. It uses
+six explainable heuristics — no neural network downloads, no API calls.
+It returns a 0–100 score plus a breakdown so the user can see why the score
+is high or low. It is deliberately educational and transparent about its
+limitations; it is not a production authorship detector."
+
+
+2. Core architecture
+--------------------
+Q: Walk me through the architecture.
+A: Single-process FastAPI app. The UI is static HTML/JS/CSS served by
+   FastAPI. The only non-trivial logic lives in app/detector.py. The
+   /api/analyze endpoint accepts text, runs the six signals, computes a
+   weighted average, and returns JSON. run.py creates a venv on first
+   launch and starts uvicorn. No database, no external services.
+
+Q: Why FastAPI instead of Flask or plain http.server?
+A: FastAPI gives automatic request validation with Pydantic, clean
+   OpenAPI docs at /docs, and async-ready structure if we later add
+   heavier work. For this size of project Flask would also work; FastAPI
+   is a consistent choice across my other labs.
+
+Q: Where does the scoring logic live?
+A: Entirely in app/detector.py. Each signal is a pure function that
+   returns a Signal dataclass (name, score 0–100, weight, explanation).
+   analyze() collects the signals and produces a weighted overall score
+   plus a human-readable label.
+
+
+3. The six signals
+------------------
+Q: What signals do you use and why?
+A:
+  1. Burstiness — variance of sentence lengths. AI text is often
+     unusually uniform; humans vary more.
+  2. Vocabulary richness — type-token ratio. Lower TTR can indicate
+     repetitive generation.
+  3. Hapax ratio — fraction of words that appear only once.
+  4. AI stock phrases — regex list of common model-favored constructions
+     ("delve into", "in today's fast-paced…", "paradigm shift", etc.).
+  5. Readability uniformity — variance of average word length across
+     sentences.
+  6. Repetition — frequency of the most common bigram.
+
+Q: How are the weights chosen?
+A: Hand-tuned. Burstiness and stock phrases get higher weight because
+   they are more discriminative in practice; hapax and repetition are
+   weaker and get lower weight. There is no large held-out calibration
+   set; the thresholds are pragmatic starting points.
+
+Q: Why not use a real language-model perplexity or a Hugging Face
+   classifier?
+A: Design goal was zero model downloads and full offline operation after
+   pip install. Perplexity needs a reference LM; classifiers need
+   hundreds of MB of weights and torch/transformers. The heuristic
+   approach keeps the dependency surface tiny (fastapi, uvicorn,
+   pydantic) and makes every score explainable.
+
+
+4. Limitations and honesty
+--------------------------
+Q: How accurate is it?
+A: Modest. It will flag many obvious AI samples and many formal human
+   samples. Short text (<80 words) is unreliable. Light human editing or
+   commercial "humanizer" tools can defeat the signals. I state this
+   clearly in the README and AUDIT.md.
+
+Q: Can this be used to accuse someone of using AI?
+A: No. The README and UI both say it is not proof of authorship. Any
+   serious use (grading, hiring, moderation) needs stronger, calibrated
+   systems and human review. This project is for learning and quick
+   self-checks.
+
+Q: What would improve accuracy the most?
+A:
+  - Add a small calibrated classifier (e.g. a distilled model or an
+    ensemble of open detectors) as an optional second stage.
+  - Collect a private labeled set and re-tune thresholds / weights.
+  - Longer context and better sentence segmentation.
+  - Language-specific phrase lists and feature sets.
+
+
+5. Design decisions
+-------------------
+Q: Why a web UI instead of a CLI only?
+A: Consistency with my other educational labs and lower friction for
+   non-technical users. The API is still there for scripting.
+
+Q: Why no persistence or history?
+A: Keeps the threat model simple (nothing stored) and the code small.
+   Adding a local SQLite history would be a natural extension.
+
+Q: How do you handle very long text?
+A: Hard limit of 50 000 characters at the API boundary. Heuristics are
+   O(n) in the number of words/sentences, so long documents are fine for
+   this scale.
+
+Q: Security considerations?
+A: Binds to 127.0.0.1 only. No file uploads, no execution of user content.
+   Text is treated as plain data. Still not intended for public exposure.
+
+
+6. Testing
+----------
+Q: What tests exist?
+A: Three pytest cases in tests/test_detector.py:
+   - very short text produces a low-confidence / short-text note
+   - a deliberately "AI-sounding" paragraph scores relatively high
+   - a casual human-sounding paragraph scores lower
+   These are smoke tests, not a rigorous evaluation suite.
+
+Q: How would you evaluate the detector properly?
+A: Build a labeled dataset (human essays, AI samples from several
+   models, humanized AI, formal reports). Report AUROC, precision at
+   fixed recall, and false-positive rate on human text. Stratify by
+   length and domain. Compare against at least one public open detector.
+
+
+7. Extension ideas (good interview answers)
+-------------------------------------------
+- Optional second stage: call a local Ollama model or a small HF
+  classifier when the user opts in.
+- Side-by-side comparison of two texts.
+- Export of the signal JSON for research.
+- Language detection + language-specific phrase lists.
+- Streaming analysis for very long documents.
+- Simple browser extension that scores the current selection.
+
+
+8. Questions an interviewer might ask you to code live
+------------------------------------------------------
+- Implement a new signal (e.g. average comma density or passive-voice
+  ratio) and wire it into the weighted score.
+- Change the labeling thresholds and explain the trade-off.
+- Add a /api/batch endpoint that accepts a list of texts.
+- Write a pure-function unit test for one of the existing signals.
+
+
+9. One-sentence honest summary
+------------------------------
+"A transparent, dependency-light statistical detector that makes its
+reasoning visible and its limitations explicit — useful for learning,
+not for high-stakes decisions."
