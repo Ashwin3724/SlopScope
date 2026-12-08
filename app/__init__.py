@@ -1,1 +1,1 @@
-# SlopScope app package
+"""SlopScope app package."""
