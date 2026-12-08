@@ -1,1 +1,1 @@
-# SlopScope package
+# SlopScope app package
