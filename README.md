@@ -1,4 +1,4 @@
-# SloScope — AI Slop Detector
+# SlopScope — AI Slop Detector
 
 ![SlopScope preview](docs/screenshot.png)
 
