@@ -1,4 +1,4 @@
-# SlopScope — AI Slop Detector
+# SloScope — AI Slop Detector
 
 ![SlopScope preview](docs/screenshot.png)
 
@@ -18,24 +18,25 @@ If needed, use `py run.py`. First run creates a virtual environment and installs
 
 ## What it measures
 
-Six lightweight heuristics (no neural nets):
+Seven lightweight heuristics (no neural nets):
 
 | Signal | What it looks for |
 |--------|-------------------|
-| **Burstiness** | Variance in sentence length. AI text is often unusually uniform. |
-| **Vocabulary richness** | Type-token ratio. Lower can indicate repetitive generation. |
-| **Hapax ratio** | Share of words that appear only once. |
-| **AI stock phrases** | Common phrases (“delve into”, “in today’s fast-paced…”, “paradigm shift”, etc.). |
+| **Burstiness** | Variance in sentence length (coefficient of variation). AI text is often unusually uniform. |
+| **Vocabulary richness** | Length-aware type-token ratio. Large deficits vs. expected diversity can indicate repetitive generation. |
+| **Hapax ratio** | Share of words that appear only once (length-aware). |
+| **AI stock phrases** | Common model-favored phrases and constructions (“delve into”, “in today’s fast-paced…”, “paradigm shift”, “leverage”, “holistic”, etc.). Strongest single signal. |
 | **Readability uniformity** | Consistency of average word length across sentences. |
-| **Repetition** | Over-used bigrams. |
+| **Repetition** | Over-used bigrams and low bigram diversity. |
+| **Formality markers** | Elevated formal transitions + scarcity of contractions and first-person pronouns. |
 
-Scores are weighted and combined into a 0–100 overall number. Higher = more AI-like under these heuristics.
+Scores are weighted and combined into a 0–100 overall number. Higher = more AI-like under these heuristics. When stock-phrase density is very high, that signal receives extra influence.
 
 ## Limitations (read this)
 
-- Short text (< ~80 words) produces noisy, unreliable scores.
+- Short text (< ~80 words) produces noisier scores.
 - Heavy human editing or “humanizer” tools can defeat these signals.
-- Human writing that is formal, repetitive, or formulaic can score high.
+- Formal, repetitive, or highly polished human writing (reports, legal, technical) can score elevated.
 - These are **statistical proxies**, not proof of authorship.
 - Commercial detectors (GPTZero, Originality, Turnitin, etc.) use large trained classifiers and still make mistakes in both directions. This tool is simpler and more transparent, not more accurate.
 
